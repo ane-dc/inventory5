@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>個人塩分管理表</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="塩分管理表">
+<meta name="theme-color" content="#2196A6">
+<style>
+  :root {
+    --bg:#F5FAFB;--surface:#FFFFFF;--border:#C8E8EC;
+    --primary:#29ABB8;--primary-lt:#E6F8FA;--primary-dk:#1E8A96;
+    --ok:#4A7C59;--ok-lt:#E8F2EB;
+    --warn:#E67E22;--warn-lt:#FEF5E7;
+    --danger:#C0392B;--danger-lt:#FDECEA;
+    --text:#1A3A3F;--text-sub:#6B8F93;
+    --radius:14px;--shadow:0 2px 10px rgba(33,150,166,0.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;font-size:14px;min-height:100vh;}
+  header{background:linear-gradient(135deg,#29ABB8,#3DC8D6);color:#fff;padding:14px 18px;position:sticky;top:0;z-index:100;box-shadow:0 2px 10px rgba(41,171,184,0.30);}
+  .header-inner{max-width:600px;margin:0 auto;display:flex;align-items:center;gap:10px;}
+  header h1{font-size:27px;font-weight:700;flex:1;}
+  .btn-sync{background:rgba(255,255,255,0.22);border:1px solid rgba(255,255,255,0.4);color:#fff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s;white-space:nowrap;}
+  .btn-sync:hover{background:rgba(255,255,255,0.35);}
+  .btn-sync:disabled{opacity:.5;cursor:not-allowed;}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1A3A3F;color:#fff;border-radius:24px;padding:10px 22px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;z-index:999;white-space:nowrap;pointer-events:none;}
+  .toast.show{opacity:1;}
+  .loading-overlay{position:fixed;inset:0;background:rgba(240,246,247,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:500;gap:14px;}
+  .loading-overlay.hidden{display:none;}
+  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-size:13px;color:var(--text-sub);}
+  main{max-width:600px;margin:0 auto;padding:16px 16px 100px;}
+  .user-tabs{display:flex;gap:8px;margin-bottom:16px;}
+  .user-tab{flex:1;padding:13px;border-radius:10px;border:2px solid var(--border);background:var(--surface);font-size:15px;font-weight:700;color:var(--text-sub);cursor:pointer;text-align:center;transition:all .15s;}
+  .user-tab.active{border-color:var(--primary);background:var(--primary-lt);color:var(--primary);}
+  .date-nav{display:flex;align-items:center;gap:10px;margin-bottom:16px;background:var(--surface);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow);}
+  .btn-date{background:var(--bg);border:1.5px solid var(--border);border-radius:8px;width:34px;height:34px;font-size:16px;cursor:pointer;color:var(--primary);display:flex;align-items:center;justify-content:center;transition:background .15s;}
+  .btn-date:hover{background:var(--primary-lt);}
+  .date-label{flex:1;text-align:center;font-size:15px;font-weight:700;}
+  .btn-today{background:var(--primary-lt);border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--primary);cursor:pointer;white-space:nowrap;}
+  .salt-gauge-card{background:var(--surface);border-radius:var(--radius);padding:24px 18px 20px;margin-bottom:16px;box-shadow:var(--shadow);text-align:center;}
+  .gauge-header{display:flex;align-items:baseline;justify-content:center;gap:6px;margin-bottom:6px;}
+  .gauge-value{font-size:80px;font-weight:800;line-height:1;transition:color .3s;letter-spacing:-2px;}
+  .gauge-unit{font-size:28px;color:var(--text-sub);font-weight:600;}
+  .gauge-limit{font-size:16px;color:var(--text-sub);display:block;margin-bottom:14px;}
+  .gauge-bar-bg{height:12px;background:var(--bg);border-radius:8px;overflow:hidden;margin-bottom:8px;}
+  .gauge-bar{height:100%;border-radius:8px;background:var(--ok);transition:width .4s ease,background .3s;}
+  .gauge-status{font-size:15px;font-weight:700;text-align:center;margin-top:8px;}
+  .section-title{font-size:12px;font-weight:700;color:var(--text-sub);letter-spacing:.05em;margin-bottom:8px;padding-left:2px;}
+  .record-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+  .record-item{background:var(--surface);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);}
+  .record-name{flex:1;font-size:14px;font-weight:600;}
+  .record-salt{font-size:16px;font-weight:800;color:var(--primary);min-width:48px;text-align:right;}
+  .record-unit{font-size:11px;color:var(--text-sub);}
+  .btn-delete{background:none;border:none;color:#ccc;font-size:18px;cursor:pointer;padding:2px 6px;border-radius:6px;transition:color .15s,background .15s;}
+  .btn-delete:hover{color:var(--danger);background:var(--danger-lt);}
+  .empty-records{text-align:center;padding:24px;color:var(--text-sub);font-size:13px;background:var(--surface);border-radius:var(--radius);margin-bottom:16px;}
+  .add-section{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:16px;}
+  .add-title{font-size:13px;font-weight:700;color:var(--text-sub);margin-bottom:12px;}
+  .preset-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+  .preset-chip{background:var(--primary-lt);border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;font-size:12px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px;}
+  .preset-chip:hover{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .chip-salt{font-weight:700;color:var(--primary);font-size:11px;}
+  .preset-chip:hover .chip-salt{color:#fff;}
+  .manual-input{display:flex;gap:8px;flex-wrap:wrap;}
+  .input-food{flex:2;min-width:120px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);outline:none;background:var(--bg);transition:border .2s;}
+  .input-food:focus{border-color:var(--primary);}
+  .input-salt{flex:1;min-width:80px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);outline:none;background:var(--bg);transition:border .2s;}
+  .input-salt:focus{border-color:var(--primary);}
+  .btn-add{padding:10px 18px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s;}
+  .btn-add:hover{background:var(--primary-dk);}
+  .history-section{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);}
+  .history-title{font-size:13px;font-weight:700;color:var(--text-sub);margin-bottom:12px;}
+  .history-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+  .history-item:last-child{border-bottom:none;}
+  .history-date{font-size:13px;color:var(--text-sub);min-width:80px;}
+  .history-bar-wrap{flex:1;}
+  .history-bar-bg{height:8px;background:var(--bg);border-radius:6px;overflow:hidden;}
+  .history-bar{height:100%;border-radius:6px;transition:width .3s;}
+  .history-val{font-size:13px;font-weight:700;min-width:44px;text-align:right;}
+  .history-empty{font-size:13px;color:var(--text-sub);text-align:center;padding:12px 0;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:300;align-items:flex-end;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:600px;animation:slideUp .25s ease;max-height:85vh;overflow-y:auto;}
+  @keyframes slideUp{from{transform:translateY(60px);opacity:0;}}
+  .modal h2{font-size:16px;font-weight:700;margin-bottom:18px;}
+  .modal label{display:block;font-size:12px;color:var(--text-sub);margin:12px 0 4px;}
+  .modal input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);outline:none;background:var(--bg);}
+  .modal input:focus{border-color:var(--primary);}
+  .modal-btns{display:flex;gap:10px;margin-top:20px;}
+  .btn-cancel{flex:1;padding:12px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);font-size:14px;font-weight:600;cursor:pointer;color:var(--text-sub);}
+  .btn-save-modal{flex:2;padding:12px;border-radius:8px;border:none;background:var(--primary);font-size:14px;font-weight:700;cursor:pointer;color:#fff;}
+  .fab{position:fixed;bottom:24px;right:20px;background:var(--primary);color:#fff;border:none;border-radius:50%;width:52px;height:52px;font-size:22px;cursor:pointer;box-shadow:0 4px 16px rgba(33,150,166,0.4);display:flex;align-items:center;justify-content:center;transition:transform .15s;z-index:200;}
+  .fab:hover{transform:scale(1.08);}
+  @media(max-width:480px){header h1{font-size:24px;}.gauge-value{font-size:64px;}}
+</style>
+</head>
+<body>
+<div class="loading-overlay" id="loading"><div class="spinner"></div><div class="loading-text" id="loading-text">データを読み込み中…</div></div>
+<div class="toast" id="toast"></div>
+<header>
+  <div class="header-inner">
+    <h1>🧂 個人塩分管理表</h1>
+    <button class="btn-sync" id="btn-sync">☁️ 保存</button>
+  </div>
+</header>
+<main>
+  <div class="user-tabs" id="user-tabs"></div>
+  <div class="date-nav">
+    <button class="btn-date" id="btn-prev">◀</button>
+    <div class="date-label" id="date-label"></div>
+    <button class="btn-today" id="btn-today">今日</button>
+    <button class="btn-date" id="btn-next">▶</button>
+  </div>
+  <div class="salt-gauge-card">
+    <div class="gauge-header">
+      <span class="gauge-value" id="gauge-value">0.0</span>
+      <span class="gauge-unit">g</span>
+    </div>
+    <span class="gauge-limit" id="gauge-limit">/ 6.0g</span>
+    <div class="gauge-bar-bg"><div class="gauge-bar" id="gauge-bar" style="width:0%"></div></div>
+    <div class="gauge-status" id="gauge-status"></div>
+  </div>
+  <div class="section-title">今日の記録</div>
+  <div class="record-list" id="record-list"></div>
+  <div class="add-section">
+    <div class="add-title">食品を追加</div>
+    <div class="preset-grid" id="preset-grid"></div>
+    <div class="manual-input">
+      <input class="input-food" id="input-food" type="text" placeholder="食品名（例：食パン1枚）">
+      <input class="input-salt" id="input-salt" type="number" step="0.1" min="0" placeholder="塩分(g)">
+      <button class="btn-add" id="btn-add">追加</button>
+    </div>
+  </div>
+  <div class="history-section">
+    <div class="history-title">📅 過去7日間</div>
+    <div id="history-list"></div>
+  </div>
+</main>
+<button class="fab" id="fab-settings">⚙️</button>
+<div class="modal-overlay" id="modal-settings">
+  <div class="modal">
+    <h2>⚙️ 設定</h2>
+    <div id="user-settings-form"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" id="settings-cancel">キャンセル</button>
+      <button class="btn-save-modal" id="settings-save">保存</button>
+    </div>
+  </div>
+</div>
+<script>
+const GAS_URL="https://script.google.com/macros/s/AKfycbwn84KYBImyPgGXDFQW4X0TNyUAe9_EzCcd4N6AYbNnsz3BmAUYu9nVzwEmClUy-QALiw/exec";
+let settings={users:[{id:"user1",name:"メンバー1",limit:6.0},{id:"user2",name:"メンバー2",limit:6.0}]};
+let records=[];
+let presets=[
+  {food:"食パン1枚",salt:0.7},{food:"ラーメン1杯",salt:5.5},{food:"味噌汁1杯",salt:1.5},
+  {food:"うどん1杯",salt:3.0},{food:"おにぎり1個",salt:0.8},{food:"卵1個",salt:0.2},
+  {food:"納豆1パック",salt:0.6},{food:"ハム2枚",salt:0.6},{food:"チーズ1枚",salt:0.6},
+  {food:"醤油ラーメン",salt:4.8}
+];
+let currentUser="user1";
+let currentDate=toDateStr(new Date());
+
+function toDateStr(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function formatDate(str){
+  const d=new Date(str+"T00:00:00");
+  const days=["日","月","火","水","木","金","土"];
+  const today=toDateStr(new Date());
+  const yesterday=toDateStr(new Date(Date.now()-86400000));
+  if(str===today) return `今日 (${d.getMonth()+1}/${d.getDate()})`;
+  if(str===yesterday) return `昨日 (${d.getMonth()+1}/${d.getDate()})`;
+  return `${d.getMonth()+1}/${d.getDate()} (${days[d.getDay()]})`;
+}
+function showToast(msg,duration=2500){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),duration);}
+function showLoading(msg="処理中…"){document.getElementById("loading-text").textContent=msg;document.getElementById("loading").classList.remove("hidden");}
+function hideLoading(){document.getElementById("loading").classList.add("hidden");}
+function saveLocal(){try{localStorage.setItem("salt_records",JSON.stringify(records));localStorage.setItem("salt_settings",JSON.stringify(settings));localStorage.setItem("salt_presets",JSON.stringify(presets));}catch{}}
+function loadLocal(){try{const r=localStorage.getItem("salt_records");const s=localStorage.getItem("salt_settings");const p=localStorage.getItem("salt_presets");if(r)records=JSON.parse(r);if(s)settings=JSON.parse(s);if(p)presets=JSON.parse(p);}catch{}}
+
+async function loadFromSheets(){
+  showLoading("データを読み込み中…");
+  try{
+    const res=await fetch(GAS_URL+"?t="+Date.now());
+    const data=await res.json();
+    if(Array.isArray(data)&&data.length>0){
+      records=data.map(r=>({date:r.date||"",user:r.user||"user1",food:r.food||"",salt:parseFloat(r.salt)||0}));
+      saveLocal();
+      showToast("✅ 最新データを読み込みました");
+    }else{
+      records=[];
+      showToast("📋 記録はまだありません");
+    }
+  }catch{
+    loadLocal();
+    showToast("⚠️ 読み込み失敗。ローカルデータを表示しています",3500);
+  }
+  hideLoading();render();
+}
+
+async function saveToSheets(){
+  const btn=document.getElementById("btn-sync");btn.disabled=true;
+  showLoading("保存中…");
+  try{
+    const payload=JSON.stringify({action:"save_all",records:records});
+    await fetch(GAS_URL,{
+      method:"POST",
+      headers:{"Content-Type":"text/plain"},
+      body:payload,
+      mode:"no-cors",
+      redirect:"follow"
+    });
+    saveLocal();
+    showToast("☁️ 保存しました！");
+  }catch(err){showToast("⚠️ 保存に失敗しました: "+err.message,4000);}
+  hideLoading();btn.disabled=false;
+}
+
+function getDayTotal(date,user){return records.filter(r=>r.date===date&&r.user===user).reduce((s,r)=>s+r.salt,0);}
+
+function render(){renderUserTabs();renderDateNav();renderGauge();renderRecordList();renderPresets();renderHistory();}
+
+function renderUserTabs(){
+  const c=document.getElementById("user-tabs");c.innerHTML="";
+  settings.users.forEach(u=>{
+    const btn=document.createElement("button");
+    btn.className=`user-tab${u.id===currentUser?" active":""}`;
+    btn.textContent=u.name;
+    btn.addEventListener("click",()=>{currentUser=u.id;render();});
+    c.appendChild(btn);
+  });
+}
+
+function renderDateNav(){
+  document.getElementById("date-label").textContent=formatDate(currentDate);
+  const today=toDateStr(new Date());
+  const nb=document.getElementById("btn-next");
+  nb.style.opacity=currentDate>=today?"0.3":"1";
+  nb.disabled=currentDate>=today;
+}
+
+function renderGauge(){
+  const user=settings.users.find(u=>u.id===currentUser);
+  const limit=user?user.limit:6.0;
+  const total=getDayTotal(currentDate,currentUser);
+  const pct=Math.min(100,(total/limit)*100);
+  const valEl=document.getElementById("gauge-value");
+  const barEl=document.getElementById("gauge-bar");
+  const statEl=document.getElementById("gauge-status");
+  document.getElementById("gauge-limit").textContent=`/ ${limit.toFixed(1)}g`;
+  valEl.textContent=total.toFixed(1);
+  barEl.style.width=pct+"%";
+  if(total>=limit){
+    valEl.style.color="var(--danger)";barEl.style.background="var(--danger)";
+    statEl.textContent="⚠️ 上限を超えています！";statEl.style.color="var(--danger)";
+  }else if(total>=limit*0.8){
+    valEl.style.color="var(--warn)";barEl.style.background="var(--warn)";
+    statEl.textContent=`⚡ あと ${(limit-total).toFixed(1)}g`;statEl.style.color="var(--warn)";
+  }else{
+    valEl.style.color="var(--text)";barEl.style.background="var(--ok)";
+    statEl.textContent=`✅ あと ${(limit-total).toFixed(1)}g`;statEl.style.color="var(--ok)";
+  }
+}
+
+function renderRecordList(){
+  const c=document.getElementById("record-list");
+  const dayRecs=records.filter(r=>r.date===currentDate&&r.user===currentUser);
+  if(!dayRecs.length){c.innerHTML=`<div class="empty-records">まだ記録がありません<br>下の食品追加から入力してください</div>`;return;}
+  c.innerHTML="";
+  dayRecs.forEach(rec=>{
+    const item=document.createElement("div");item.className="record-item";
+    item.innerHTML=`<span class="record-name">${rec.food}</span><span class="record-salt">${rec.salt.toFixed(1)}</span><span class="record-unit">g</span><button class="btn-delete" data-date="${rec.date}" data-user="${rec.user}" data-food="${rec.food}" data-salt="${rec.salt}">✕</button>`;
+    c.appendChild(item);
+  });
+}
+
+function renderPresets(){
+  const grid=document.getElementById("preset-grid");grid.innerHTML="";
+  presets.slice(0,12).forEach(p=>{
+    const chip=document.createElement("div");chip.className="preset-chip";
+    chip.innerHTML=`${p.food} <span class="chip-salt">${p.salt.toFixed(1)}g</span>`;
+    chip.addEventListener("click",()=>addRecord(p.food,p.salt));
+    grid.appendChild(chip);
+  });
+}
+
+function renderHistory(){
+  const c=document.getElementById("history-list");
+  const user=settings.users.find(u=>u.id===currentUser);
+  const limit=user?user.limit:6.0;
+  const today=new Date();const days=[];
+  for(let i=6;i>=0;i--){const d=new Date(today);d.setDate(today.getDate()-i);days.push(toDateStr(d));}
+  const hasPast=days.some(d=>getDayTotal(d,currentUser)>0);
+  if(!hasPast){c.innerHTML=`<div class="history-empty">記録がありません</div>`;return;}
+  c.innerHTML=days.map(d=>{
+    const total=getDayTotal(d,currentUser);
+    const pct=Math.min(100,(total/limit)*100);
+    const color=total>=limit?"var(--danger)":total>=limit*0.8?"var(--warn)":"var(--ok)";
+    return `<div class="history-item"><span class="history-date">${formatDate(d)}</span><div class="history-bar-wrap"><div class="history-bar-bg"><div class="history-bar" style="width:${pct}%;background:${color}"></div></div></div><span class="history-val" style="color:${color}">${total.toFixed(1)}g</span></div>`;
+  }).join("");
+}
+
+function addRecord(food,salt){
+  records.push({date:currentDate,user:currentUser,food,salt});
+  if(!presets.find(p=>p.food===food)){presets.unshift({food,salt});if(presets.length>20)presets.pop();}
+  saveLocal();render();
+}
+
+document.getElementById("btn-add").addEventListener("click",()=>{
+  const food=document.getElementById("input-food").value.trim();
+  const salt=parseFloat(document.getElementById("input-salt").value);
+  if(!food||isNaN(salt)||salt<0){showToast("⚠️ 食品名と塩分量を入力してください");return;}
+  addRecord(food,salt);
+  document.getElementById("input-food").value="";
+  document.getElementById("input-salt").value="";
+  showToast(`✅ ${food} (${salt.toFixed(1)}g) を追加しました`);
+});
+
+document.getElementById("record-list").addEventListener("click",e=>{
+  const btn=e.target.closest(".btn-delete");if(!btn)return;
+  const{date,user,food,salt}=btn.dataset;
+  const idx=records.findIndex(r=>r.date===date&&r.user===user&&r.food===food&&String(r.salt)===salt);
+  if(idx!==-1){records.splice(idx,1);saveLocal();render();showToast("🗑 削除しました");}
+});
+
+document.getElementById("btn-prev").addEventListener("click",()=>{
+  const d=new Date(currentDate+"T00:00:00");d.setDate(d.getDate()-1);currentDate=toDateStr(d);render();
+});
+document.getElementById("btn-next").addEventListener("click",()=>{
+  const today=toDateStr(new Date());if(currentDate>=today)return;
+  const d=new Date(currentDate+"T00:00:00");d.setDate(d.getDate()+1);currentDate=toDateStr(d);render();
+});
+document.getElementById("btn-today").addEventListener("click",()=>{currentDate=toDateStr(new Date());render();});
+document.getElementById("btn-sync").addEventListener("click",saveToSheets);
+
+const modalSettings=document.getElementById("modal-settings");
+document.getElementById("fab-settings").addEventListener("click",()=>{
+  const form=document.getElementById("user-settings-form");
+  form.innerHTML=settings.users.map((u,i)=>`
+    <div style="margin-bottom:14px;padding:14px;background:var(--bg);border-radius:10px;">
+      <div style="font-weight:700;margin-bottom:10px;">メンバー${i+1}</div>
+      <label>名前</label><input id="s-name-${i}" type="text" value="${u.name}">
+      <label>1日の上限（g）</label><input id="s-limit-${i}" type="number" step="0.1" min="1" value="${u.limit}">
+    </div>`).join("");
+  modalSettings.classList.add("open");
+});
+document.getElementById("settings-cancel").addEventListener("click",()=>modalSettings.classList.remove("open"));
+modalSettings.addEventListener("click",e=>{if(e.target===modalSettings)modalSettings.classList.remove("open");});
+document.getElementById("settings-save").addEventListener("click",()=>{
+  settings.users.forEach((u,i)=>{
+    const name=document.getElementById(`s-name-${i}`).value.trim();
+    const limit=parseFloat(document.getElementById(`s-limit-${i}`).value);
+    if(name)u.name=name;if(!isNaN(limit)&&limit>0)u.limit=limit;
+  });
+  saveLocal();modalSettings.classList.remove("open");render();showToast("✅ 設定を保存しました");
+});
+
+loadLocal();loadFromSheets();
+</script>
+</body>
+</html>
